@@ -11,8 +11,9 @@ from dataclasses import dataclass
 from .jfet_model import ModelError
 
 MSG_NO_PHYSICAL_ROOT = "ไม่พบรากที่อยู่ในช่วง VP <= VGS <= 0"
+MSG_RS_TOO_SMALL = "RS เล็กเกินกว่าจะคำนวณได้ด้วยเลขทศนิยม (กรุณาใช้ค่าที่มากขึ้น)"
 VDS_EPS = 1e-9
-RESIDUAL_EPS = 1e-9
+RESIDUAL_EPS = 1e-12
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,9 @@ def solve_qpoint(
     """
     k = rs_ohm / vp_v                      # < 0
     a = idss_a * k * k
+    if a == 0.0:
+        # R_S เล็กมากจน k² underflow: สมการกำลังสองเสื่อม ไม่สามารถแก้ได้อย่างน่าเชื่อถือ
+        raise ModelError(MSG_RS_TOO_SMALL)
     b = -(1.0 - 2.0 * k * idss_a)
     c = idss_a
 
@@ -57,8 +61,16 @@ def solve_qpoint(
         raise ModelError(MSG_NO_PHYSICAL_ROOT)
 
     sqrt_disc = math.sqrt(discriminant)
+    # รูปแบบเสถียรเชิงเลข: หลีกเลี่ยงการลบกันของค่าที่ใกล้กัน (catastrophic cancellation)
+    # ซึ่งทำให้รากเล็กคลาดเคลื่อนเมื่อ R_S มีค่าน้อย
+    stable_q = -0.5 * (b + math.copysign(sqrt_disc, b))
+    roots = (stable_q / a, c / stable_q) if stable_q != 0.0 else (
+        (-b + sqrt_disc) / (2.0 * a),
+        (-b - sqrt_disc) / (2.0 * a),
+    )
+
     physical: list[tuple[float, float]] = []
-    for candidate in ((-b + sqrt_disc) / (2.0 * a), (-b - sqrt_disc) / (2.0 * a)):
+    for candidate in roots:
         if candidate <= 0.0:
             continue
         vgs_v = -candidate * rs_ohm

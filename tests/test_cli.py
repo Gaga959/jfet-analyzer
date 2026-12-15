@@ -54,3 +54,26 @@ class TestCli(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("RS", r.stderr)
         self.assertNotIn("unrecognized arguments", r.stderr)
+
+    def test_triode_shows_warning(self):           # AC-06
+        r = run_cli("--idss", "8", "--vp", "-4", "--vdd", "7", "--rd", "2", "--rs", "1", "--no-plot")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("STATUS : TRIODE", r.stdout)
+        self.assertIn("WARNING", r.stdout)
+        self.assertIn("ไม่ใช่ Q-point ที่ใช้งานได้", r.stdout)
+
+    def test_tiny_rs_does_not_crash(self):
+        r = run_cli("--idss", "8", "--vp", "-4", "--vdd", "15", "--rd", "2", "--rs", "0.01", "--no-plot")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("STATUS :", r.stdout)
+
+    def test_nan_vgs_exits_2(self):
+        r = run_cli(*BASE, "--vgs", "nan", "--no-plot")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("VGS", r.stderr)
+        self.assertNotIn("IDQ", r.stdout)
+
+    def test_inf_vdd_exits_2(self):
+        r = run_cli("--idss", "8", "--vp", "-4", "--vdd", "inf", "--rd", "2", "--rs", "1", "--no-plot")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("VDD", r.stderr)

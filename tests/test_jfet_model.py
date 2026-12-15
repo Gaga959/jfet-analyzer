@@ -27,6 +27,11 @@ class TestIdAtVgs(unittest.TestCase):
             id_at_vgs(IDSS, VP, 1.0)
         self.assertIn("VGS", str(ctx.exception))
 
+    def test_non_finite_vgs_raises(self):
+        for bad in (float("nan"), float("inf")):
+            with self.assertRaises(ModelError):
+                id_at_vgs(IDSS, VP, bad)
+
 
 class TestValidateParams(unittest.TestCase):
     def test_valid_passes(self):
@@ -46,6 +51,18 @@ class TestValidateParams(unittest.TestCase):
             ("RS", dict(rs_ohm=0.0)),
         ]
         base = dict(idss_a=IDSS, vp_v=VP, vdd_v=15.0, rd_ohm=2e3, rs_ohm=1e3)
+        for name, override in cases:
+            with self.assertRaises(ModelError) as ctx:
+                validate_params(**{**base, **override})
+            self.assertIn(name, str(ctx.exception))
+
+    def test_rejects_non_finite_values(self):
+        base = dict(idss_a=IDSS, vp_v=VP, vdd_v=15.0, rd_ohm=2e3, rs_ohm=1e3)
+        cases = [
+            ("IDSS", dict(idss_a=float("nan"))),
+            ("VDD", dict(vdd_v=float("inf"))),
+            ("RS", dict(rs_ohm=float("nan"))),
+        ]
         for name, override in cases:
             with self.assertRaises(ModelError) as ctx:
                 validate_params(**{**base, **override})

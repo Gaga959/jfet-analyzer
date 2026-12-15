@@ -43,6 +43,17 @@ class TestSolveQPoint(unittest.TestCase):
         self.assertGreater(q.idq_a, 0.99 * IDSS)
         self.assertTrue(VP <= q.vgsq_v <= 0.0)
 
+    def test_small_rs_residual_matches_spec(self):
+        q = solve_qpoint(IDSS, VP, 15.0, RD, 1.0)
+        residual = abs(q.idq_a - IDSS * (1 - q.vgsq_v / VP) ** 2)
+        self.assertLess(residual, 1e-12 * IDSS)
+
+    def test_tiny_rs_does_not_crash(self):
+        q = solve_qpoint(IDSS, VP, 15.0, RD, 0.01)
+        self.assertTrue(q.idq_a > 0.0)
+        self.assertLess(q.idq_a, IDSS)
+        self.assertTrue(VP <= q.vgsq_v <= 0.0)
+
 
 class TestRegionStatus(unittest.TestCase):
     def test_boundaries(self):                     # AC-04/05/06 edges

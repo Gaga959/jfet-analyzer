@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import math
+
 MSG_IDSS = "IDSS ต้องมากกว่า 0 mA"
 MSG_VP = "VP ต้องติดลบ (VP < 0)"
 MSG_VDD = "VDD ต้องมากกว่า 0 V"
@@ -18,6 +20,12 @@ class ModelError(ValueError):
     """อินพุตหรือเงื่อนไขอยู่นอกขอบเขตแบบจำลอง Shockley"""
 
 
+def _require_finite(name: str, value: float) -> None:
+    """ปฏิเสธ nan/inf ก่อนนำไปคำนวณ เพื่อไม่ให้ผลลัพธ์ออกมาเป็น 'สำเร็จ' ปลอม"""
+    if not math.isfinite(value):
+        raise ModelError(f"{name} ต้องเป็นค่าจำนวนจริงที่มีขอบเขต (ไม่ใช่ nan หรือ inf)")
+
+
 def validate_params(
     idss_a: float,
     vp_v: float,
@@ -26,6 +34,14 @@ def validate_params(
     rs_ohm: float,
 ) -> None:
     """ตรวจขอบเขตของพารามิเตอร์ทั้งหมด; โยน ModelError ที่ค่าผิดตัวแรก"""
+    for name, value in (
+        ("IDSS", idss_a),
+        ("VP", vp_v),
+        ("VDD", vdd_v),
+        ("RD", rd_ohm),
+        ("RS", rs_ohm),
+    ):
+        _require_finite(name, value)
     if not idss_a > 0:
         raise ModelError(MSG_IDSS)
     if not vp_v < 0:
@@ -44,6 +60,9 @@ def id_at_vgs(idss_a: float, vp_v: float, vgs_v: float) -> tuple[float, str]:
     V_P <= VGS <= 0 ใช้สมการ Shockley, VGS <= V_P ถือเป็น cutoff (i_d = 0)
     VGS > 0 อยู่นอกขอบเขตแบบจำลองและโยน ModelError
     """
+    _require_finite("VGS", vgs_v)
+    _require_finite("IDSS", idss_a)
+    _require_finite("VP", vp_v)
     if vgs_v > 0:
         raise ModelError(MSG_VGS_POSITIVE)
     if vgs_v <= vp_v:
