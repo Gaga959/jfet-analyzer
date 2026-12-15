@@ -6,10 +6,11 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from src.jfet_model import ModelError, id_at_vgs, transfer_curve_samples, validate_params
-from src.self_bias import solve_qpoint
+from src.self_bias import QPoint, solve_qpoint
 
 MA_TO_A = 1e-3
 KOHM_TO_OHM = 1e3
@@ -45,6 +46,53 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out", default=DEFAULT_PLOT_PATH, help="ไฟล์กราฟปลายทาง (default: %(default)s)")
     parser.add_argument("--no-plot", action="store_true", help="ไม่สร้างกราฟ")
     return parser
+
+
+def render_transfer_plot(
+    vgs_v: list[float],
+    id_a: list[float],
+    qpoint: QPoint,
+    path: str,
+) -> None:
+    """วาดกราฟ Transfer Curve พร้อมจุด Q แล้วบันทึกเป็น PNG
+
+    ข้อความในกราฟเป็นภาษาอังกฤษทั้งหมด เพราะฟอนต์เริ่มต้นของ matplotlib
+    ไม่มีสระ/พยัญชนะไทย
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    id_ma = [value * 1e3 for value in id_a]
+    q_id_ma = qpoint.idq_a * 1e3
+
+    fig, ax = plt.subplots(figsize=(7.2, 4.6))
+    ax.plot(vgs_v, id_ma, color="#07766e", linewidth=2.5,
+            label="Shockley model (VP <= VGS <= 0)")
+    ax.plot([qpoint.vgsq_v], [q_id_ma], "o", markersize=9, color="#a65a2c",
+            label=f"Q-point: {qpoint.status}")
+    ax.hlines(q_id_ma, 0.0, qpoint.vgsq_v, colors="#a65a2c", linestyles="--", linewidth=1.2)
+    ax.vlines(qpoint.vgsq_v, 0.0, q_id_ma, colors="#a65a2c", linestyles="--", linewidth=1.2)
+    ax.annotate("Q", (qpoint.vgsq_v, q_id_ma), textcoords="offset points", xytext=(8, 6),
+                color="#815025", fontsize=12, fontweight="bold")
+
+    ax.set_xlabel("V_GS (V)")
+    ax.set_ylabel("I_D (mA)")
+    ax.set_title("N-channel JFET Transfer Characteristic with Self-Bias Q-point")
+    ax.set_xlim(min(vgs_v), 0.0)
+    ax.set_ylim(0.0, max(id_ma) * 1.1)
+    ax.grid(True, linestyle=":", alpha=0.5)
+    ax.text(0.55, 0.06, "VGS <= VP : CUTOFF (ID = 0)", transform=ax.transAxes,
+            fontsize=9, color="#486275")
+    ax.legend(loc="upper left")
+    fig.tight_layout()
+
+    directory = os.path.dirname(path)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -104,6 +152,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.no_plot:
         print("Plot   : (ข้ามตาม --no-plot)")
     else:
+        try:
+            vgs_list, id_list = transfer_curve_samples(idss_a, vp_v)
+            render_transfer_plot(vgs_list, id_list, qpoint, args.out)
+        except ImportError:
+            print("ERROR: ไม่พบ matplotlib — ติดตั้งด้วย python -m pip install matplotlib",
+                  file=sys.stderr)
+            return 2
         print(f"Plot   : {args.out}")
 
     return 0
