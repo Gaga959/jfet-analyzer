@@ -1,4 +1,4 @@
-1. ชื่อ Project: jfet-analyzer\
+1. ชื่อ Project: jfet-selfbias-explorer
 2. Problem Statement :ในการออกแบบวงจร Self-Bias ของ N-channel JFET การเลือกค่าตัวต้านทาน RS และแรงดันเลี้ยง VDD ส่งผลต่อทั้งกระแส ID และแรงดัน VGS = -(ID)(RS) แบบสัมพันธ์กัน \
                       ทำให้การประเมินด้วยมือเพียงจุดเดียวเห็นภาพรวมของจุดทำงานบนกราฟ Transfer และความเหมาะสมของ VDS ได้ยาก โปรเจกต์นี้จึงพัฒนาโปรแกรม Python เพื่อสร้างกราฟ Transfer Characteristic \
                       และคำนวณจุดทำงาน Q-point พร้อมตรวจสอบเงื่อนไขขอบเขตของแบบจำลอง Shockley อย่างชัดเจน
