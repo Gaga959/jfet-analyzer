@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JFET Self-Bias Explorer — Web UI</title>
+  <style>
+    :root {
+      --paper: #f3f7fa;
+      --card: #ffffff;
+      --ink: #17344b;
+      --navy: #103658;
+      --teal: #07766e;
+      --teal-soft: #eaf6f2;
+      --line: #cedde7;
+      --muted: #486275;
+      --warn-bg: #fff4ea;
+      --warn-border: #a65a2c;
+      --warn-ink: #74421e;
+      --err-bg: #fdeeee;
+      --err-border: #b42318;
+      --err-ink: #7a271a;
+      --cutoff-bg: #eef5ff;
+      --cutoff-border: #3b6ea5;
+      --cutoff-ink: #1d4470;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 15px/1.65 "Noto Sans Thai", "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+    .hero {
+      background: var(--navy);
+      color: #ffffff;
+      border-bottom: 4px solid #27ac9c;
+      padding: 24px 0;
+    }
+    .shell {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    .hero .overline {
+      margin: 0;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+      color: #aee2dd;
+    }
+    .hero h1 {
+      margin: 6px 0 6px;
+      font-size: 1.75rem;
+      line-height: 1.25;
+    }
+    .hero p {
+      margin: 0;
+      color: #d7edf0;
+      font-size: 0.94rem;
+    }
+    main {
+      padding: 22px 0 40px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(16, 54, 88, 0.04);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+      color: var(--navy);
+    }
+    .field {
+      margin-bottom: 13px;
+    }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-weight: 600;
+      font-size: 0.92rem;
+      margin-bottom: 4px;
+      color: var(--navy);
+    }
+    .field label .hint {
+      font-weight: 400;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .field input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #b8cbd8;
+      border-radius: 7px;
+      font-size: 0.96rem;
+      font-family: ui-monospace, Consolas, monospace;
+      color: var(--ink);
+      background: #fbfdff;
+    }
+    .field input:focus {
+      outline: 2px solid var(--teal);
+      border-color: var(--teal);
+      background: #ffffff;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .btn-primary {
+      flex: 1;
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: var(--teal);
+      cursor: pointer;
+    }
+    .btn-primary:hover {
+      background: #06615a;
+    }
+    .presets {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--line);
+    }
+    .presets-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .btn-preset {
+      border: 1px solid var(--line);
+      background: #f5f9fc;
+      color: var(--navy);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .btn-preset:hover {
+      background: #e7f1f8;
+      border-color: #9cb9cc;
+    }
+    .alert {
+      border-left: 4px solid;
+      border-radius: 6px;
+      padding: 12px 15px;
+      margin-bottom: 16px;
+    }
+    .alert strong {
+      display: block;
+      margin-bottom: 3px;
+    }
+    .alert.error {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+      color: var(--err-ink);
+    }
+    .alert.warning {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-ink);
+    }
+    .alert.cutoff {
+      background: var(--cutoff-bg);
+      border-color: var(--cutoff-border);
+      color: var(--cutoff-ink);
+    }
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      letter-spacing: 0.03em;
+    }
+    .badge-SATURATION {
+      background: #d8f3eb;
+      color: #065a52;
+      border: 1px solid #8fd5c3;
+    }
+    .badge-TRIODE {
+      background: #ffedd5;
+      color: #9a3412;
+      border: 1px solid #f7b277;
+    }
+    .badge-NO_HEADROOM {
+      background: #fee4e2;
+      color: #912018;
+      border: 1px solid #f99b95;
+    }
+    .badge-CUTOFF {
+      background: #e0edff;
+      color: #1d4470;
+      border: 1px solid #9dc0eb;
+    }
+    .badge-INVALID {
+      background: #fee4e2;
+      color: #912018;
+      border: 1px solid #f99b95;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: #f6fafc;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 11px 13px;
+    }
+    .kpi .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi .kpi-val {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--navy);
+      font-family: ui-monospace, Consolas, monospace;
+      margin-top: 2px;
+    }
+    .kpi.invalid .kpi-val {
+      color: #9a3412;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      margin-bottom: 16px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      background: #edf4f9;
+      color: var(--navy);
+    }
+    .mono {
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .pass {
+      color: #06615a;
+      font-weight: 700;
+    }
+    .fail {
+      color: #b42318;
+      font-weight: 700;
+    }
+    .plot-box {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 10px;
+      text-align: center;
+    }
+    .plot-box img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 36px 18px;
+      color: var(--muted);
+    }
+    .empty-state p {
+      margin: 6px 0 0;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="shell">
+      <p class="overline">ENG29 2121 · LAB 05 · N-CHANNEL JFET SELF-BIAS EXPLORER</p>
+      <h1>JFET Self-Bias &amp; Transfer Characteristic Analyzer</h1>
+      <p>คำนวณจุดทำงาน Q-point ตามแบบจำลอง Shockley (DC อุดมคติ) และตรวจสอบบริเวณการทำงานพร้อมกราฟ Transfer Curve</p>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="layout">
+      <section class="card">
+        <h2>พารามิเตอร์วงจรและ JFET</h2>
+        <form method="post" action="/" novalidate id="jfet-form">
+          <div class="field">
+            <label for="idss"><span>I<sub>DSS</sub> (mA)</span> <span class="hint">&gt; 0</span></label>
+            <input id="idss" name="idss" type="text" inputmode="decimal" value="{{ form.idss }}" required>
+          </div>
+          <div class="field">
+            <label for="vp"><span>V<sub>P</sub> = V<sub>GS(off)</sub> (V)</span> <span class="hint">&lt; 0 (ต้องติดลบ)</span></label>
+            <input id="vp" name="vp" type="text" inputmode="decimal" value="{{ form.vp }}" required>
+          </div>
+          <div class="field">
+            <label for="vdd"><span>V<sub>DD</sub> (V)</span> <span class="hint">&gt; 0</span></label>
+            <input id="vdd" name="vdd" type="text" inputmode="decimal" value="{{ form.vdd }}" required>
+          </div>
+          <div class="field">
+            <label for="rd"><span>R<sub>D</sub> (kΩ)</span> <span class="hint">&gt; 0</span></label>
+            <input id="rd" name="rd" type="text" inputmode="decimal" value="{{ form.rd }}" required>
+          </div>
+          <div class="field">
+            <label for="rs"><span>R<sub>S</sub> (kΩ)</span> <span class="hint">&gt; 0</span></label>
+            <input id="rs" name="rs" type="text" inputmode="decimal" value="{{ form.rs }}" required>
+          </div>
+          <div class="field">
+            <label for="vgs"><span>V<sub>GS</sub> (optional, V)</span> <span class="hint">≤ 0 (ตรวจเทียบ Shockley)</span></label>
+            <input id="vgs" name="vgs" type="text" inputmode="decimal" value="{{ form.vgs }}" placeholder="เว้นว่างได้ เช่น -2">
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="btn-primary">คำนวณ Q-Point และสร้างกราฟ</button>
+          </div>
+        </form>
+
+        <div class="presets">
+          <div class="presets-title">ตัวอย่างทดสอบเร็ว (ตาม Lab 05)</div>
+          <div class="preset-grid">
+            <button type="button" class="btn-preset" onclick="applyPreset('8','-4','15','2','1','')">J4: Saturation</button>
+            <button type="button" class="btn-preset" onclick="applyPreset('8','-4','7','2','1','')">Triode (VDD=7V)</button>
+            <button type="button" class="btn-preset" onclick="applyPreset('8','-4','6','2','1','')">J5: No Headroom</button>
+            <button type="button" class="btn-preset" onclick="applyPreset('8','-4','15','2','1','-2')">J3: VGS=-2V</button>
+            <button type="button" class="btn-preset" onclick="applyPreset('8','-4','15','2','1','-4')">J2: Cutoff (VGS=VP)</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        {% if error_message %}
+          <div class="status-bar">
+            <h2 style="margin:0;">ผลการตรวจสอบอินพุต</h2>
+            <span class="badge badge-INVALID">INVALID_INPUT</span>
+          </div>
+          <div class="alert error">
+            <strong>ERROR — อินพุตไม่ผ่านเงื่อนไขหรืออยู่นอกขอบเขตแบบจำลอง</strong>
+            <span>{{ error_message }}</span>
+          </div>
+          <p style="color:var(--muted); margin:0;">
+            โปรแกรมหยุดการคำนวณ Q-point เพื่อไม่ให้แสดงผลลัพธ์ที่ผิดพลาด กรุณาแก้ไขค่าพารามิเตอร์แล้วกดคำนวณใหม่
+          </p>
+
+        {% elif result %}
+          <div class="status-bar">
+            <h2 style="margin:0;">สรุปผลการวิเคราะห์ Self-Bias</h2>
+            <span class="badge badge-{{ result.qpoint.status }}">STATUS : {{ result.qpoint.status }}</span>
+          </div>
+
+          {% for alert in result.alerts %}
+            <div class="alert {{ alert.level }}">
+              <strong>{{ alert.title }}</strong>
+              <span>{{ alert.message }}</span>
+            </div>
+          {% endfor %}
+
+          <div class="kpi-grid">
+            <div class="kpi {% if not result.qpoint.usable %}invalid{% endif %}">
+              <div class="kpi-label">I<sub>DQ</sub></div>
+              <div class="kpi-val">{{ result.qpoint.idq }} mA</div>
+            </div>
+            <div class="kpi {% if not result.qpoint.usable %}invalid{% endif %}">
+              <div class="kpi-label">V<sub>GSQ</sub></div>
+              <div class="kpi-val">{{ result.qpoint.vgsq }} V</div>
+            </div>
+            <div class="kpi {% if not result.qpoint.usable %}invalid{% endif %}">
+              <div class="kpi-label">V<sub>DSQ</sub></div>
+              <div class="kpi-val">{{ result.qpoint.vdsq }} V</div>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>รายการตรวจสอบ</th>
+                <th>ค่าที่คำนวณ / เงื่อนไข</th>
+                <th>ผลลัพธ์</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>ค่าอินพุต</td>
+                <td class="mono" colspan="2">
+                  IDSS = {{ result.inputs.idss }} mA, VP = {{ result.inputs.vp }} V,
+                  VDD = {{ result.inputs.vdd }} V, RD = {{ result.inputs.rd }} kΩ, RS = {{ result.inputs.rs }} kΩ
+                </td>
+              </tr>
+              <tr>
+                <td>เงื่อนไข Saturation</td>
+                <td class="mono">VDS ({{ result.qpoint.vdsq }} V) &ge; VGS - VP ({{ result.qpoint.vgs_minus_vp }} V)</td>
+                <td class="{% if result.qpoint.saturation_pass %}pass{% else %}fail{% endif %}">
+                  {{ 'PASS' if result.qpoint.saturation_pass else 'FAIL' }}
+                </td>
+              </tr>
+              <tr>
+                <td>เงื่อนไข Headroom</td>
+                <td class="mono">VDS ({{ result.qpoint.vdsq }} V) &gt; 0 V</td>
+                <td class="{% if result.qpoint.vds_positive_pass %}pass{% else %}fail{% endif %}">
+                  {{ 'PASS' if result.qpoint.vds_positive_pass else 'FAIL' }}
+                </td>
+              </tr>
+              <tr>
+                <td>สถานะ Q-point</td>
+                <td>
+                  {% if result.qpoint.usable %}
+                    Q-point ใช้งานได้ภายใต้แบบจำลอง Shockley
+                  {% else %}
+                    ไม่ใช่ Q-point ที่ใช้งานได้ (แสดงตัวเลขเพื่อการตรวจสอบเท่านั้น)
+                  {% endif %}
+                </td>
+                <td><span class="badge badge-{{ result.qpoint.status }}">{{ result.qpoint.status }}</span></td>
+              </tr>
+              {% if result.vgs_check %}
+              <tr>
+                <td>ตรวจเทียบ Shockley ที่ V<sub>GS</sub></td>
+                <td class="mono">At VGS = {{ result.vgs_check.vgs }} V &rarr; ID = {{ result.vgs_check.id }} mA</td>
+                <td>
+                  <span class="badge {% if result.vgs_check.status == 'CUTOFF' %}badge-CUTOFF{% else %}badge-SATURATION{% endif %}">
+                    {{ result.vgs_check.status }}
+                  </span>
+                </td>
+              </tr>
+              {% endif %}
+            </tbody>
+          </table>
+
+          <div class="plot-box">
+            <img src="data:image/png;base64,{{ result.plot_b64 }}" alt="N-channel JFET Transfer Characteristic with Self-Bias Q-point">
+          </div>
+
+        {% else %}
+          <div class="empty-state">
+            <h2>พร้อมคำนวณ</h2>
+            <p>กรอกพารามิเตอร์ทางซ้าย หรือเลือกตัวอย่างทดสอบ แล้วกดปุ่ม <strong>คำนวณ Q-Point และสร้างกราฟ</strong> เพื่อดูตารางผลลัพธ์ สถานะ และกราฟ Transfer Characteristic</p>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+  </main>
+
+  <script>
+    function applyPreset(idss, vp, vdd, rd, rs, vgs) {
+      document.getElementById('idss').value = idss;
+      document.getElementById('vp').value = vp;
+      document.getElementById('vdd').value = vdd;
+      document.getElementById('rd').value = rd;
+      document.getElementById('rs').value = rs;
+      document.getElementById('vgs').value = vgs;
+      document.getElementById('jfet-form').submit();
+    }
+  </script>
+</body>
+</html>
